@@ -1424,6 +1424,10 @@ def _show_mmc_details(
         "Decision stages",
         record["decision_stages"],
     )
+    _write_list(
+        "Contextual regimes",
+        record["contextual_regimes"],
+    )
 
     _show_supporting_fragments(
         list(record["supporting_fragment_codes"])
