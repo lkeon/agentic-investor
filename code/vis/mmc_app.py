@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import textwrap
 from collections.abc import MutableMapping
 from typing import Any
@@ -95,8 +96,13 @@ FALLBACK_COLOURS = [
     "#CA8A04",
 ]
 
+logger = logging.getLogger(__name__)
 
-@st.cache_data(show_spinner="Loading MMC graph from PostgreSQL...")
+
+@st.cache_data(
+    show_spinner="Loading MMC graph from PostgreSQL...",
+    max_entries=1,
+)
 def _load_mmc_projection() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load MMCs and project their embeddings into three dimensions."""
 
@@ -128,7 +134,10 @@ def _load_mmc_projection() -> tuple[pd.DataFrame, pd.DataFrame]:
     return node_frame, pd.DataFrame(edges)
 
 
-@st.cache_data(show_spinner="Loading MMF network from PostgreSQL...")
+@st.cache_data(
+    show_spinner="Loading MMF network from PostgreSQL...",
+    max_entries=1,
+)
 def _load_mmf_projection() -> pd.DataFrame:
     """Load MMFs and project their embeddings into three dimensions."""
 
@@ -158,12 +167,22 @@ def _load_mmf_projection() -> pd.DataFrame:
     return frame
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(
+    show_spinner=False,
+    ttl="24h",
+    max_entries=256,
+    persist=False,
+)
 def _load_supporting_fragments(
     fragment_codes: tuple[str, ...],
 ) -> list[dict[str, Any]]:
     return load_supporting_fragments(fragment_codes)
 
+
+def _render_title(title: object) -> None:
+    """Render a database-derived title without markdown injection."""
+
+    st.subheader(str(title or "Untitled"))
 
 
 def _categorical_colour_map(
@@ -1124,11 +1143,17 @@ def _fragment_label(fragment: dict[str, Any]) -> str:
 def _show_supporting_fragments(
     fragment_codes: list[str],
 ) -> None:
-    with st.expander(
+    fragment_expander = st.expander(
         f"Supporting mental-model fragments ({len(fragment_codes)})",
         expanded=False,
         width=DETAIL_WIDTH,
-    ):
+        on_change="rerun",
+    )
+
+    if not getattr(fragment_expander, "open", False):
+        return
+
+    with fragment_expander:
         st.caption(
             "Generated analytical fields only. Source quotations, "
             "document references, paths, and citations are excluded."
@@ -1161,9 +1186,7 @@ def _show_supporting_fragments(
             fragment["fragment_code"],
             width=SECONDARY_SELECTOR_WIDTH,
         )
-        st.markdown(
-            f"#### {fragment.get('title') or 'Untitled fragment'}"
-        )
+        _render_title(fragment.get("title") or "Untitled fragment")
         st.write(fragment["proposition"])
         st.write(f"Investor: **{fragment['investor_id']}**")
         st.write(f"Kind: **{fragment['kind']}**")
@@ -1310,7 +1333,7 @@ def _show_boundary_models(
             boundary["canonical_code"],
             width=SECONDARY_SELECTOR_WIDTH,
         )
-        st.markdown(f"#### {boundary['title']}")
+        _render_title(boundary["title"])
         st.write(boundary["proposition"])
         st.write(f"Investor: **{boundary['investor_id']}**")
         st.write(
@@ -1380,7 +1403,7 @@ def _show_mmc_details(
     ].iloc[0]
 
     st.code(record["canonical_code"], width=DETAIL_WIDTH)
-    st.markdown(f"### {record['title']}")
+    _render_title(record["title"])
     st.write(record["proposition"])
 
     left, right = st.columns(2)
@@ -1471,7 +1494,7 @@ def _show_associated_mmcs(
             association["canonical_code"],
             width=SECONDARY_SELECTOR_WIDTH,
         )
-        st.markdown(f"#### {association['title']}")
+        _render_title(association["title"])
         st.write(association["proposition"])
         st.write(
             f"Primary domain: "
@@ -1521,9 +1544,7 @@ def _show_mmf_details(
     ].iloc[0]
 
     st.code(fragment["fragment_code"], width=DETAIL_WIDTH)
-    st.markdown(
-        f"### {fragment.get('title') or 'Untitled fragment'}"
-    )
+    _render_title(fragment.get("title") or "Untitled fragment")
     st.write(fragment["proposition"])
     st.write(f"Investor: **{fragment['investor_id']}**")
     st.write(f"Kind: **{fragment['kind']}**")
@@ -1763,8 +1784,9 @@ def main() -> None:
     try:
         all_mmcs, all_edges = _load_mmc_projection()
         all_mmfs = _load_mmf_projection()
-    except Exception as error:
-        st.error(f"Could not load the mental-model data: {error}")
+    except Exception:
+        logger.exception("Failed to load mental-model projection data")
+        st.error("The mental-model data service is temporarily unavailable.")
         st.stop()
 
     _, network_selector_column, _ = st.columns(

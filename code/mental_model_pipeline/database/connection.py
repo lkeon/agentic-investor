@@ -27,6 +27,9 @@ engine = create_engine(
     # connection before reuse and recycle it periodically so Streamlit reruns
     # and long committee executions do not inherit a stale socket.
     pool_pre_ping=True,
+    pool_size=2,
+    max_overflow=0,
+    pool_timeout=10,
     pool_recycle=300,
 )
 

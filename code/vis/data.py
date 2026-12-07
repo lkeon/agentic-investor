@@ -43,6 +43,7 @@ def load_graph_data() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                     CanonicalMentalModelDB.investor_id,
                     CanonicalMentalModelDB.canonical_code,
                 )
+                .execution_options(timeout=10)
             )
         )
 
@@ -52,6 +53,7 @@ def load_graph_data() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                     CanonicalModelEdgeDB.relation_confidence.desc(),
                     CanonicalModelEdgeDB.relation_strength.desc(),
                 )
+                .execution_options(timeout=10)
             )
         )
 
@@ -136,7 +138,7 @@ def load_supporting_fragments(
             MentalModelFragmentDB.evidence_strength,
         ).where(
             MentalModelFragmentDB.fragment_code.in_(ordered_codes)
-        )
+        ).execution_options(timeout=10)
 
         rows = session.execute(statement).all()
 
@@ -179,6 +181,7 @@ def load_mmf_network_data() -> list[dict[str, Any]]:
                     MentalModelFragmentDB.investor_id,
                     MentalModelFragmentDB.fragment_code,
                 )
+                .execution_options(timeout=10)
             )
         )
 
@@ -188,6 +191,7 @@ def load_mmf_network_data() -> list[dict[str, Any]]:
                     CanonicalMentalModelDB.investor_id,
                     CanonicalMentalModelDB.canonical_code,
                 )
+                .execution_options(timeout=10)
             )
         )
 
